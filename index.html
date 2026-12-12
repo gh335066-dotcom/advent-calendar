@@ -6,48 +6,641 @@
   <title>Спортивный Адвент-Календарь</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    /* ... */
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(160deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+      min-height: 100vh;
+      color: #fff;
+      padding: 20px 14px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #00e0ff, #7bffb2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+    header p { font-size: 14px; color: #a9c4d1; }
+
+    .progress-wrap { width: 100%; max-width: 420px; margin-bottom: 24px; }
+    .progress-bar {
+      height: 8px; border-radius: 99px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; border-radius: 99px;
+      background: linear-gradient(90deg, #00e0ff, #7bffb2);
+      transition: width 0.6s ease;
+    }
+    .progress-text { font-size: 12px; color: #a9c4d1; margin-top: 8px; text-align: right; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: #5b7480;
+      cursor: not-allowed;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      overflow: hidden;
+      user-select: none;
+    }
+    .card.locked { color: #5b7480; }
+    .card.today {
+      background: linear-gradient(135deg, #00e0ff 0%, #7bffb2 100%);
+      color: #0f2027;
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(123,255,178,0.35), 0 8px 24px rgba(0,224,255,0.35);
+      animation: pulse 1.8s infinite;
+    }
+    .card.today:active { transform: scale(0.94); }
+    .card.done {
+      background: rgba(123, 255, 178, 0.15);
+      border-color: rgba(123, 255, 178, 0.5);
+      color: #7bffb2;
+      cursor: pointer;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(123,255,178,0.35), 0 8px 24px rgba(0,224,255,0.35); }
+      50%      { box-shadow: 0 0 0 6px rgba(123,255,178,0.15), 0 8px 28px rgba(0,224,255,0.55); }
+    }
+
+    .modal {
+      position: fixed; inset: 0;
+      background: rgba(6, 15, 20, 0.88);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal.show { display: flex; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal-content {
+      background: linear-gradient(160deg, #16262e, #1d3640);
+      border: 1px solid rgba(123,255,178,0.25);
+      border-radius: 24px;
+      max-width: 380px;
+      width: 100%;
+      padding: 28px 24px;
+      text-align: center;
+      position: relative;
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.85); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-close {
+      position: absolute; top: 14px; right: 16px;
+      background: none; border: none; color: #6a8494;
+      font-size: 26px; cursor: pointer; line-height: 1;
+    }
+    .modal-day { font-size: 13px; letter-spacing: 2px; color: #7bffb2; text-transform: uppercase; margin-bottom: 10px; }
+    .modal-icon {
+      width: 90px; height: 90px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      background: rgba(123,255,178,0.1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 46px;
+      overflow: hidden;
+    }
+    .modal-title { font-size: 22px; font-weight: 800; margin-bottom: 12px; color: #fff; }
+    .modal-desc { font-size: 15px; line-height: 1.55; color: #b6cdd8; margin-bottom: 22px; }
+
+    .timer-section {
+      margin-bottom: 18px;
+      padding: 16px;
+      background: rgba(0,224,255,0.06);
+      border: 1px solid rgba(0,224,255,0.2);
+      border-radius: 16px;
+      display: none;
+    }
+    .timer-display {
+      font-size: 44px;
+      font-weight: 800;
+      color: #00e0ff;
+      letter-spacing: 2px;
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-display.finished { color: #7bffb2; font-size: 28px; }
+    .timer-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #00e0ff, #7bffb2);
+      color: #0f2027;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .timer-btn:active { transform: scale(0.97); }
+    .timer-btn:disabled {
+      background: #2b3d47;
+      color: #5b7480;
+      cursor: default;
+    }
+    .skip-btn {
+      margin-top: 10px;
+      background: none;
+      border: none;
+      color: #6a8494;
+      font-size: 12px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .modal-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(90deg, #00e0ff, #7bffb2);
+      color: #0f2027;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .modal-btn:active { transform: scale(0.97); opacity: 0.9; }
+    .modal-btn:disabled { background: #2b3d47; color: #5b7480; cursor: default; }
+
+    #confettiCanvas {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 200;
+      display: none;
+    }
+
+    .final-modal .modal-content {
+      background: linear-gradient(160deg, #1a3a2e, #203a43);
+      border: 2px solid rgba(255, 217, 61, 0.4);
+      padding: 36px 24px;
+    }
+    .final-trophy {
+      font-size: 80px;
+      margin-bottom: 16px;
+      animation: bounce 1.2s ease infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50%      { transform: translateY(-10px) scale(1.1); }
+    }
+    .final-title {
+      font-size: 26px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #ffd93d, #ff6b9d, #7bffb2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+      letter-spacing: 1px;
+    }
+    .final-text {
+      font-size: 15px;
+      color: #d0e1ea;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+    .final-stats {
+      display: inline-block;
+      padding: 8px 18px;
+      border-radius: 99px;
+      background: rgba(123,255,178,0.15);
+      color: #7bffb2;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 22px;
+    }
+
+    footer { margin-top: 28px; font-size: 12px; color: #5b7480; text-align: center; }
   </style>
 </head>
 <body>
-  <!-- canvas for confetti -->
+
   <canvas id="confettiCanvas"></canvas>
-  
-  <header>...</header>
-  <div class="progress-wrap">...</div>
+
+  <header>
+    <h1>СПОРТИВНЫЙ АДВЕНТ</h1>
+    <p>31 день — 31 задание. Открывай по одному каждый день декабря!</p>
+  </header>
+
+  <div class="progress-wrap">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="progress-text" id="progressText">Открыто: 0 из 31</div>
+  </div>
+
   <div class="grid" id="grid"></div>
-  <footer>...</footer>
-  
+
+  <footer>Тренируйся каждый день — и увидишь результат!</footer>
+
   <div class="modal" id="modal">
     <div class="modal-content">
       <button class="modal-close" id="modalClose">×</button>
       <div class="modal-day" id="modalDay">День 1</div>
       <div class="modal-icon" id="modalIcon">💪</div>
-      <h2 class="modal-title" id="modalTitle">...</h2>
-      <p class="modal-desc" id="modalDesc">...</p>
-      
+      <h2 class="modal-title" id="modalTitle">Заголовок</h2>
+      <p class="modal-desc" id="modalDesc">Описание задания.</p>
+
       <div class="timer-section" id="timerSection">
         <div class="timer-display" id="timerDisplay">00:30</div>
         <button class="timer-btn" id="timerBtn">▶ Старт</button>
         <button class="skip-btn" id="skipBtn">Пропустить таймер</button>
       </div>
-      
-      <button class="modal-btn" id="modalBtn" disabled>Выполнено ✅</button>
+
+      <button class="modal-btn" id="modalBtn">Выполнено ✅</button>
     </div>
   </div>
-  
+
   <div class="modal final-modal" id="finalScreen">
     <div class="modal-content">
       <div class="final-trophy">🏆</div>
       <h2 class="final-title">ПОЗДРАВЛЯЮ!</h2>
-      <p class="final-text">Ты прошёл все 31 день спортивного адвента!<br>Это настоящая победа над собой.</p>
+      <p class="final-text">Ты прошёл все 31 день спортивного адвента!<br>Это настоящая победа над собой. 💪</p>
       <p class="final-stats">Всего выполнено: 31 из 31</p>
       <button class="modal-btn" id="finalClose">Закрыть</button>
     </div>
   </div>
-  
+
   <script>
-    // ...
+    const TASKS = [
+      { title: "15 приседаний",           desc: "Спина прямая, колени не выходят за носки. Дыши ровно.", icon: "🦵", time: 40 },
+      { title: "Планка 30 секунд",        desc: "Держи тело ровной линией. Не прогибай поясницу.", icon: "🧘", time: 30 },
+      { title: "10 отжиманий",            desc: "Можно с колен, если тяжело. Главное — техника.", icon: "💪", time: 40 },
+      { title: "Отдых + растяжка",        desc: "Восстановление — часть тренировки. Потянись хорошенько.", icon: "😌", time: 300 },
+      { title: "20 приседаний",           desc: "Добавим повторений. Следи за дыханием.", icon: "🦵", time: 50 },
+      { title: "Планка 45 секунд",        desc: "Ты уже сильнее. Держи на 15 секунд дольше!", icon: "🧘", time: 45 },
+      { title: "15 отжиманий",            desc: "Постарайся сделать больше, чем в прошлый раз.", icon: "💪", time: 60 },
+      { title: "Кардио 3 минуты",         desc: "Бег на месте или танцы — главное двигаться!", icon: "🏃", time: 180 },
+      { title: "25 приседаний",           desc: "Спина прямая. Работаем над выносливостью.", icon: "🦵", time: 60 },
+      { title: "Планка 60 секунд",        desc: "Ровно минута. Ты справишься!", icon: "🧘", time: 60 },
+      { title: "Отдых + растяжка",        desc: "Потяни все группы мышц. Особенно ноги и спину.", icon: "😌", time: 300 },
+      { title: "20 отжиманий",            desc: "Максимум усилий. Гордись собой.", icon: "💪", time: 75 },
+      { title: "30 выпадов (15 на ногу)", desc: "Колено передней ноги над стопой. Спина прямая.", icon: "🚶", time: 90 },
+      { title: "Скакалка 2 минуты",       desc: "Или прыжки на месте с высоким подниманием колен.", icon: "🪢", time: 120 },
+      { title: "30 приседаний",           desc: "Половина пути пройдена! Не сдавайся.", icon: "🦵", time: 75 },
+      { title: "Планка 75 секунд",        desc: "Дыши ровно, держи линию. Ты можешь!", icon: "🧘", time: 75 },
+      { title: "25 отжиманий",            desc: "Можно с колен. Главное — не сдаваться.", icon: "💪", time: 90 },
+      { title: "Отдых + глубокое дыхание",desc: "Подыши 4-7-8: вдох 4, задержка 7, выдох 8.", icon: "😌", time: 180 },
+      { title: "35 приседаний",           desc: "Ты становишься сильнее с каждым днём!", icon: "🦵", time: 90 },
+      { title: "Берпи 40 секунд",         desc: "Упор лёжа → прыжок вверх. Взрывная работа!", icon: "⚡", time: 40 },
+      { title: "Кардио 5 минут",          desc: "Любая активность: бег, танцы, скакалка.", icon: "🏃", time: 300 },
+      { title: "40 выпадов (20 на ногу)", desc: "Работаем на выносливость. Не спеши.", icon: "🚶", time: 120 },
+      { title: "40 приседаний",           desc: "Разбей на 2 подхода по 20, если тяжело.", icon: "🦵", time: 100 },
+      { title: "Планка 90 секунд",        desc: "Ты невероятно силён. Держи!", icon: "🧘", time: 90 },
+      { title: "Отдых + самомассаж ног",  desc: "Помоги мышцам восстановиться перед финалом.", icon: "😌", time: 300 },
+      { title: "30 отжиманий",            desc: "Осталось совсем чуть-чуть.", icon: "💪", time: 100 },
+      { title: "Скакалка 3 минуты",       desc: "Финишная прямая близко. Жги!", icon: "🪢", time: 180 },
+      { title: "45 приседаний",           desc: "Работаем на максимум. Ты справишься!", icon: "🦵", time: 120 },
+      { title: "Кардио 8 минут",          desc: "Любая активность на выбор. Держи темп!", icon: "🏃", time: 480 },
+      { title: "Планка 120 секунд",       desc: "2 минуты. Это уже уровень профи!", icon: "🧘", time: 120 },
+      { title: "ФИНАЛ: 100 приседаний!",  desc: "Разбей на 4 подхода по 25. Ты сделал это! 🎉", icon: "🏆", time: 240 }
+    ];
+
+    const TOTAL_DAYS = TASKS.length;
+    const STORAGE_KEY = "advent_done_days_v2";
+
+    let audioCtx = null;
+    function getCtx() {
+      if (!audioCtx) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        } catch(e) {}
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur, type) {
+      type = type || 'sine';
+      const ctx = getCtx();
+      if (!ctx) return;
+      try {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = freq; o.type = type;
+        g.gain.setValueAtTime(0.001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        o.start(); o.stop(ctx.currentTime + dur);
+      } catch(e) {}
+    }
+    function playOpenSound()    { playTone(660, 0.1); setTimeout(function(){ playTone(880, 0.15); }, 100); }
+    function playDoneSound()    { playTone(523, 0.12); setTimeout(function(){ playTone(659, 0.12); }, 120); setTimeout(function(){ playTone(784, 0.2); }, 240); }
+    function playTickSound()    { playTone(1000, 0.05, 'square'); }
+    function playFinishSound()  { [523, 659, 784, 1046].forEach(function(f, i){ setTimeout(function(){ playTone(f, 0.2); }, i * 150); }); }
+    function playVictorySound() { [523, 659, 784, 1046, 1318, 1568].forEach(function(f, i){ setTimeout(function(){ playTone(f, 0.3); }, i * 200); }); }
+
+    function launchConfetti(duration) {
+      duration = duration || 2800;
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      canvas.style.display = 'block';
+
+      const colors = ['#00e0ff', '#7bffb2', '#ff6b9d', '#ffd93d', '#a78bfa', '#ffffff'];
+      const parts = [];
+      for (let i = 0; i < 150; i++) {
+        parts.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 300,
+          vx: (Math.random() - 0.5) * 5,
+          vy: 2 + Math.random() * 5,
+          size: 5 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.4
+        });
+      }
+
+      const start = performance.now();
+      function frame(now) {
+        const elapsed = now - start;
+        const life = Math.max(0, 1 - elapsed / duration);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        parts.forEach(function(p) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.12;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = life;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+          ctx.restore();
+        });
+
+        if (elapsed < duration) requestAnimationFrame(frame);
+        else { ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none'; }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function getCurrentDay() {
+      const now = new Date();
+      if (now.getMonth() === 11) return Math.min(now.getDate(), TOTAL_DAYS);
+      const params = new URLSearchParams(window.location.search);
+      const testDay = parseInt(params.get("day"));
+      return (testDay && testDay >= 1 && testDay <= TOTAL_DAYS) ? testDay : 1;
+    }
+    const today = getCurrentDay();
+
+    function loadDone() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch(e) { return []; }
+    }
+    function saveDone(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+    let doneDays = loadDone();
+
+    const gridEl = document.getElementById("grid");
+    const modal = document.getElementById("modal");
+    const modalDay = document.getElementById("modalDay");
+    const modalIcon = document.getElementById("modalIcon");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDesc = document.getElementById("modalDesc");
+    const modalBtn = document.getElementById("modalBtn");
+    const modalClose = document.getElementById("modalClose");
+    const timerSection = document.getElementById("timerSection");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const timerBtn = document.getElementById("timerBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const finalScreen = document.getElementById("finalScreen");
+    const finalClose = document.getElementById("finalClose");
+    const progressFill = document.getElementById("progressFill");
+    const progressText = document.getElementById("progressText");
+
+    let activeDay = null;
+    let timerInterval = null;
+    let timerRemaining = 0;
+    let timerRunning = false;
+    let timerFinished = false;
+
+    function updateTimerDisplay() {
+      const m = Math.floor(timerRemaining / 60);
+      const s = timerRemaining % 60;
+      timerDisplay.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    }
+    function stopTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+      timerRunning = false;
+    }
+    function startTimer() {
+      if (timerRunning || timerFinished) return;
+      if (timerRemaining <= 0) return;
+      timerRunning = true;
+      timerBtn.textContent = '⏸ Пауза';
+      timerInterval = setInterval(function() {
+        timerRemaining--;
+        updateTimerDisplay();
+        if (timerRemaining > 0 && timerRemaining <= 3) playTickSound();
+        if (timerRemaining <= 0) {
+          stopTimer();
+          onTimerFinish();
+        }
+      }, 1000);
+    }
+    function pauseTimer() {
+      stopTimer();
+      timerBtn.textContent = '▶ Продолжить';
+    }
+    function onTimerFinish() {
+      timerFinished = true;
+      timerDisplay.textContent = '✓ Готово';
+      timerDisplay.classList.add('finished');
+      timerBtn.textContent = '✓ Готово';
+      timerBtn.disabled = true;
+      skipBtn.style.display = 'none';
+      modalBtn.disabled = false;
+      playFinishSound();
+      if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+    }
+
+    timerBtn.addEventListener('click', function() {
+      if (timerFinished) return;
+      if (timerRunning) {
+        pauseTimer();
+      } else {
+        if (timerBtn.textContent === '▶ Продолжить') {
+          timerRunning = true;
+          timerBtn.textContent = '⏸ Пауза';
+          timerInterval = setInterval(function() {
+            timerRemaining--;
+            updateTimerDisplay();
+            if (timerRemaining > 0 && timerRemaining <= 3) playTickSound();
+            if (timerRemaining <= 0) { stopTimer(); onTimerFinish(); }
+          }, 1000);
+        } else {
+          startTimer();
+        }
+      }
+    });
+
+    skipBtn.addEventListener('click', function() {
+      stopTimer();
+      timerFinished = true;
+      timerDisplay.textContent = 'Пропущено';
+      timerDisplay.classList.add('finished');
+      timerBtn.textContent = '✓ Готово';
+      timerBtn.disabled = true;
+      skipBtn.style.display = 'none';
+      modalBtn.disabled = false;
+    });
+
+    function render() {
+      gridEl.innerHTML = "";
+      doneDays = loadDone();
+
+      for (let i = 1; i <= TOTAL_DAYS; i++) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const isDone = doneDays.indexOf(i) !== -1;
+        const isToday = i === today;
+        const isPast = i < today;
+
+        if (isDone) {
+          card.classList.add("done");
+          card.textContent = "✓";
+        } else if (isToday || isPast) {
+          card.classList.add("today");
+          card.textContent = i;
+        } else {
+          card.classList.add("locked");
+          card.textContent = "🔒";
+        }
+
+        if (isDone || isToday || isPast) {
+          (function(day) {
+            card.addEventListener("click", function() { openDay(day); });
+          })(i);
+        }
+        gridEl.appendChild(card);
+      }
+
+      const opened = doneDays.length;
+      progressFill.style.width = (opened / TOTAL_DAYS * 100) + "%";
+      progressText.textContent = "Открыто: " + opened + " из " + TOTAL_DAYS;
+    }
+
+    function openDay(day) {
+      activeDay = day;
+      const task = TASKS[day - 1];
+      const isDone = doneDays.indexOf(day) !== -1;
+
+      modalDay.textContent = "День " + day;
+      modalTitle.textContent = task.title;
+      modalDesc.textContent = task.desc;
+
+      if (task.icon.indexOf("images/") === 0 || task.icon.indexOf("http") === 0) {
+        modalIcon.innerHTML = '<img src="' + task.icon + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
+      } else {
+        modalIcon.textContent = task.icon;
+      }
+
+      stopTimer();
+      timerRemaining = task.time || 0;
+      timerFinished = false;
+      timerDisplay.classList.remove('finished');
+      timerBtn.disabled = false;
+
+      if (isDone) {
+        timerSection.style.display = "none";
+        modalBtn.textContent = "Уже выполнено ✅";
+        modalBtn.disabled = true;
+        playOpenSound();
+      } else if (task.time > 0) {
+        timerSection.style.display = "block";
+        updateTimerDisplay();
+        timerBtn.textContent = "▶ Старт";
+        skipBtn.style.display = "inline-block";
+        modalBtn.textContent = "Выполнено ✅";
+        modalBtn.disabled = true;
+        playOpenSound();
+      } else {
+        timerSection.style.display = "none";
+        modalBtn.textContent = "Выполнено ✅";
+        modalBtn.disabled = false;
+        playOpenSound();
+      }
+
+      modal.classList.add("show");
+      if (window.Telegram && window.Telegram.WebApp) window.Telegram.WebApp.expand();
+    }
+
+    modalBtn.addEventListener("click", function() {
+      if (!activeDay || doneDays.indexOf(activeDay) !== -1) return;
+      doneDays.push(activeDay);
+      saveDone(doneDays);
+      stopTimer();
+      playDoneSound();
+      launchConfetti(2500);
+      if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+      render();
+      modal.classList.remove("show");
+      checkAllDone();
+    });
+
+    function checkAllDone() {
+      if (doneDays.length === TOTAL_DAYS) {
+        setTimeout(function() {
+          launchConfetti(6000);
+          playVictorySound();
+          finalScreen.classList.add("show");
+        }, 800);
+      }
+    }
+
+    modalClose.addEventListener("click", function() { stopTimer(); modal.classList.remove("show"); });
+    modal.addEventListener("click", function(e) {
+      if (e.target === modal) { stopTimer(); modal.classList.remove("show"); }
+    });
+    finalClose.addEventListener("click", function() { finalScreen.classList.remove("show"); });
+    finalScreen.addEventListener("click", function(e) {
+      if (e.target === finalScreen) finalScreen.classList.remove("show");
+    });
+
+    render();
   </script>
 </body>
 </html>
