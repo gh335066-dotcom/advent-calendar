@@ -419,7 +419,7 @@
 
     function getCurrentDay() {
       const now = new Date();
-      if (false) return Math.min(now.getDate(), TOTAL_DAYS);
+      if (now.getMonth() === 11) return Math.min(now.getDate(), TOTAL_DAYS);
       const params = new URLSearchParams(window.location.search);
       const testDay = parseInt(params.get("day"));
       return (testDay && testDay >= 1 && testDay <= TOTAL_DAYS) ? testDay : 1;
